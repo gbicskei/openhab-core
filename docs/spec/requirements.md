@@ -1,7 +1,7 @@
 # RBAC for openHAB — Requirements
 
-**Version:** 2.1
-**Date:** 2026-12-27
+**Version:** 2.2
+**Date:** 2027-01-01
 **Author:** Gabor Bicskei
 **Status:** Under Review
 
@@ -9,6 +9,7 @@
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.2 | 2027-01-01 | **stamateviorel** ([#5813](https://github.com/openhab/openhab-core/pull/5813)): FR-7.9 and FR-7.10 no longer limit wildcard subscriptions to admins, because HABPanel and HABot subscribe to all item events for every user. Each event is checked before it is sent instead. The item state tracker keeps the 403 with an opt-in for partial results (Spaceman_Spiff). NFR-1 no longer requires a cache. |
 | 2.1 | 2026-12-27 | **stamateviorel** ([#5813](https://github.com/openhab/openhab-core/pull/5813)): FR-6.1, FR-6.3 and FR-6.5 aligned with FR-5.7 (grants add up, a grant never narrows another). FR-6.1 and FR-6.2 now state which selectors cover group members. Added FR-6.6 (commanding a group needs `command` on every member). |
 | 2.0 | 2026-08-27 | Updated based on our discussion: |
 | | | **Nadahar:** FR-11.1 flipped to "system by default" (rules don't run as user unless explicitly configured). Added FR-18 (Sensitive Action Protection) with TOTP/master password step-up auth. Emphasized offline-only second factors. |
@@ -160,8 +161,8 @@ This is a problem for multi-user households and shared environments. The `visibl
 | FR-7.6 | Servlets (Chart, Icon, Audio) check authorization before serving content. |
 | FR-7.7 | Standard `Authorization: Bearer <token>` is the primary auth method. |
 | FR-7.8 | Log streams (delivered via WebSocket) require a separate permission. Per-user log filtering is not feasible — access is all-or-nothing, gated by a dedicated role or permission (e.g., `logs:read`). |
-| FR-7.9 | Wildcard event subscriptions (subscribe to all items/events via broad topic filters) require admin role. Non-admin users must subscribe to explicit item/resource lists, which are validated at subscription time. |
-| FR-7.10 | WebSocket connections follow the same RBAC rules as SSE. Explicit subscriptions are permission-checked at filter setup time; unauthorized filter requests are rejected (NACK). Wildcard access requires admin. |
+| FR-7.9 | Wildcard and broad topic subscriptions are allowed for every user. With RBAC on, each event is checked before it is sent, and a connection only receives events for resources it may read. The check runs for every event, so permission changes apply to open connections. |
+| FR-7.10 | WebSocket connections follow the same rules as SSE: topic filters are accepted as they are, and each event is checked before it is sent (FR-7.9). |
 
 ### FR-8: UI Integration
 
@@ -283,7 +284,7 @@ This is a problem for multi-user households and shared environments. The `visibl
 
 | ID | Requirement |
 |----|-------------|
-| NFR-1 | **Performance:** Permission checks add <5ms to REST API calls (cached evaluation). |
+| NFR-1 | **Performance:** Permission checks add <5ms to REST API calls. |
 | NFR-2 | **Scale:** Handle 5000+ items with 10+ custom roles without degradation. Typical deployment: 3-4 roles; 10 is the practical upper bound for manageability. |
 | NFR-3 | **Backward compat:** Upgrading doesn't break anything. RBAC off = same behavior as today. |
 | NFR-4 | **Simplicity:** Common cases (family with kids, shared apartment) configurable in <5 minutes via UI. |

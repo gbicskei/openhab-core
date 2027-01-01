@@ -15,7 +15,7 @@
 - Java 21, OSGi Declarative Services, JSON DB storage.
 - `@RolesAllowed` stays as a coarse first gate. Fine-grained RBAC is a separate layer on top.
 - The `AuthorizationService` interface lives in `org.openhab.core` (the API bundle) so any bundle can depend on it. The implementation lives in a separate bundle.
-- Permission evaluation cached in a HashMap, cleared on registry changes (Items CRUD, role/permission changes). No new dependencies (no Caffeine) — same pattern as voice system permission caching.
+- Permission evaluation is not cached, it runs on every check (see design, Evaluation). A cache goes stale on changes without an event, such as a user losing a role or `GroupItem#addMember`. No new dependencies.
 
 ---
 
@@ -147,7 +147,7 @@
   - Resolves `ByLocation` selectors via semantic model tagging
   - Resolves `ByTag` selectors via `Item.getTags()`
   - Resolves `ById` and `All` directly
-  - Caches results (Caffeine, invalidated on item/role registry changes)
+  - No cache, evaluates on every call
 - Modify `ItemResource`:
   - `getItems()`: call `authorizationService.filterAuthorized()` on the result set
   - `getItemByName()`: call `authorizationService.hasPermission()` — return 404 if denied
@@ -191,13 +191,13 @@ Two separate SSE systems exist in different bundles and need independent filteri
 
 Both paths gated behind `authorizationService.isEnabled()`
 
-**Wildcard subscriptions require admin role.** Subscribing to all items/events via wildcard or broad topic filters is restricted to admin users. Non-admin users must subscribe to explicit item lists. This applies to both SSE and WebSocket. Avoids the edge case where permissions change after a wildcard subscription is active.
+**Wildcard subscriptions are allowed for every user**, because HABPanel and HABot use them. Each event is checked for the connection before it is sent. This applies to both SSE and WebSocket.
 
-**WebSocket** follows the same RBAC rules as SSE. Explicit subscriptions are permission-checked; unauthorized filter messages are NACKed (connection stays open). Wildcards require admin.
+**WebSocket** follows the same rules as SSE: topic filters are accepted as they are, and each event is checked before it is sent.
 
-**Voice control** is also an enforcement point — voice commands targeting items must be checked against the user's permissions. The voice system already has a permission caching pattern that can be extended.
+**Voice control** is also an enforcement point — voice commands targeting items must be checked against the user's permissions. The voice system already checks Item permissions with its own `ItemPermissionResolver`.
 
-- Tests: verify filtered vs. unfiltered event delivery for both MainUI and sitemap SSE paths. Verify wildcard rejection for non-admin users.
+- Tests: verify filtered vs. unfiltered event delivery for both MainUI and sitemap SSE paths. Verify that a non-admin wildcard subscription only receives events for readable items.
 
 ### PR 1.4: Guest Role + implicitUserRole Migration
 

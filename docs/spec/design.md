@@ -365,7 +365,7 @@ public interface AuthorizationService {
 }
 ```
 
-**Caching:** Permission evaluations cached per user (invalidated on role/permission change events). Target: <5ms per check (NFR-1). Must handle 5000+ items with 10+ custom roles without degradation (NFR-2). For scale, the filter uses precomputed allowed-resource sets rather than per-event authorization calls.
+**Evaluation:** Permissions are evaluated on every check, without a cache. A cache goes stale when something changes without an event that clears it, for example when a user loses a role, or when `GroupItem#addMember` changes the groups of an Item. The voice system dropped its permission cache for that reason (openhab-core 816b701d7). In a benchmark of the filter alone, 5,101 items with 60 permissions take about 4 ms and a single item a few µs (stamateviorel, #5813). Target: <5ms per REST call (NFR-1). Must handle 5000+ items with 10+ custom roles without degradation (NFR-2).
 
 ### RoleRegistry (new)
 
@@ -500,19 +500,16 @@ Two SSE paths and WebSocket exist with different filtering needs:
 
 **Sitemap path** (`/rest/sitemaps/events/`): Clients subscribe to a sitemap and receive widget-level events. Today this exposes events for ALL items, even those outside the subscribed sitemap. With RBAC, events must be filtered to only include items the user can access. This is the primary path for mobile apps (Android, iOS) using native sitemap rendering.
 
-**General event stream** (`/rest/events`): Topic-based subscription. With RBAC, events are filtered per user's readable resource set before delivery.
+**General event stream** (`/rest/events`): Topic-based subscription, wildcards allowed for every user. With RBAC, each event is checked for the connection before it is sent.
 
-**WebSocket**: The same RBAC rules apply as for SSE. Explicit item/thing subscriptions are permission-checked at filter setup time. If unauthorized items are requested, the filter message is NACKed (not the connection itself). The implementation detail differs from SSE (message-based filter setup vs. URL params) but the permission model is identical.
+**WebSocket**: The same rules as the general event stream. Topic filters are accepted as they are, and each event is checked for the connection before it is sent.
 
-**Wildcard subscriptions require admin role.** Subscribing to all items/events via wildcard (broad topic filters, "subscribe to everything") is restricted to admin users. Non-admin users must subscribe to explicit item lists, which are validated at subscription time. This avoids the edge case where permissions change after a wildcard subscription is established (new item added that the user can't access — can't reject an active subscription, can't silently exclude, can't close the connection).
+**Wildcard subscriptions are allowed for every user.** HABPanel subscribes to `openhab/items/*/statechanged` and HABot to all of `/rest/events` for every user, so limiting wildcards to admins would break them (goal 6). Each event is checked when it is sent, against the permissions at that moment, so Items added later and permissions changed later need no extra handling.
 
-For explicit (non-wildcard) subscriptions:
-1. On connection/subscription, validate the requested items against the user's permissions
-2. Reject (403 / NACK) if any unauthorized items are in the list
-3. Before delivering each event, check if the event's resource is in the user's permitted set
-4. On permission change events, refresh the filter for affected connections
-
-For scale (5000+ items), the filter uses a precomputed allowed-resource set rather than per-event authorization calls.
+For the item state tracker:
+1. Check the POSTed item list against the user's permissions
+2. Reject with 403 if any item can't be read, unless the client opted into receiving only permitted items
+3. Before delivering each state, check that the connection may still read the item
 
 ---
 
