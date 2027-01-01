@@ -1,7 +1,7 @@
 # RBAC for openHAB — Requirements
 
-**Version:** 2.0
-**Date:** 2026-08-27
+**Version:** 2.1
+**Date:** 2026-12-27
 **Author:** Gabor Bicskei
 **Status:** Under Review
 
@@ -9,6 +9,7 @@
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.1 | 2026-12-27 | **stamateviorel** ([#5813](https://github.com/openhab/openhab-core/pull/5813)): FR-6.1, FR-6.3 and FR-6.5 aligned with FR-5.7 (grants add up, a grant never narrows another). FR-6.1 and FR-6.2 now state which selectors cover group members. Added FR-6.6 (commanding a group needs `command` on every member). |
 | 2.0 | 2026-08-27 | Updated based on our discussion: |
 | | | **Nadahar:** FR-11.1 flipped to "system by default" (rules don't run as user unless explicitly configured). Added FR-18 (Sensitive Action Protection) with TOTP/master password step-up auth. Emphasized offline-only second factors. |
 | | | **rlkoshak:** NFR-2 rescaled to 5000+ items / 10+ roles. FR-6.1 clarified to include plain groups (not just semantic model). FR-7.8 added for log streams (all-or-nothing, separate permission). FR-11.3 added for rule-scoped permissions. Added UC-6 (LLM/agent access). Fixed FR-10.1 (cloud already passes user identity in event source chain). |
@@ -140,11 +141,12 @@ This is a problem for multi-user households and shared environments. The `visibl
 
 | ID | Requirement |
 |----|-------------|
-| FR-6.1 | Permissions on a group Item propagate to all direct and transitive members (unless a more specific grant exists on the child). This applies to all group Items regardless of whether they are semantic (Location/Equipment) or plain groups. |
-| FR-6.2 | Permissions on a semantic Location propagate to all Equipment and Points within it. |
-| FR-6.3 | When a resource has an explicit permission grant, that grant applies directly — the resource does not additionally inherit from parent groups. Inheritance only fills gaps where no explicit grant exists. |
+| FR-6.1 | A `group:` selector covers the group Item itself and all its direct and transitive members. This applies to all group Items regardless of whether they are semantic (Location/Equipment) or plain groups. `id:` and `tag:` selectors cover only the Items they name or that carry the tag, also when those Items are groups. |
+| FR-6.2 | A `location:` selector covers a semantic Location and all Equipment and Points within it. If the named Item is not a semantic Location, the selector covers nothing. |
+| FR-6.3 | Inherited and direct grants add up (FR-5.7). A grant on a member never reduces what a grant on one of its groups allows. To keep an Item out of a group-level grant, grant a group that does not contain it. |
 | FR-6.4 | Permissions on a Thing propagate to all Items linked to that Thing's channels. |
-| FR-6.5 | Thing Action permissions default to inheriting from the parent Thing's permissions, but can be overridden individually. |
+| FR-6.5 | Thing Action permissions default to inheriting from the parent Thing's permissions. Additional permissions can be granted on individual actions. |
+| FR-6.6 | Commanding a group Item requires `command` on the group and on each of its direct and transitive members, because the command is forwarded to all of them. If one member is not covered, the whole command is denied. |
 
 ### FR-7: REST API Enforcement
 

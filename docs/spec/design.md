@@ -184,7 +184,7 @@ A permission is a tuple of resource type, selector, and action.
 |------|---------|---------|
 | `id` | Single resource by ID | `{ "type": "id", "value": "LivingRoom_Light" }` |
 | `tag` | All resources with a tag | `{ "type": "tag", "value": "GuestAccessible" }` |
-| `group` | All members of a group (recursive) | `{ "type": "group", "value": "gLivingRoom" }` |
+| `group` | The group itself and all its members (recursive) | `{ "type": "group", "value": "gLivingRoom" }` |
 | `location` | All items in a semantic Location | `{ "type": "location", "value": "AlicesRoom" }` |
 | `wildcard` | All resources of that type | `{ "type": "wildcard" }` |
 
@@ -377,9 +377,9 @@ Resolves inherited permissions by walking:
 1. Group membership chains (group Item → member Items) — works with all group Items, both semantic and plain groups
 2. Semantic model (Location → Equipment → Points)
 3. Thing → linked Items
-4. Thing → Thing Actions (Thing Action permissions inherit from parent Thing by default, overridable individually)
+4. Thing → Thing Actions (Thing Action permissions inherit from parent Thing by default; additional permissions can be granted per action)
 
-Explicit grants on a resource stop inheritance traversal for that resource.
+Inherited and direct grants add up, and a grant never narrows another (FR-5.7, FR-6.3). Only `group` and `location` selectors reach members; `id` and `tag` selectors cover only the Items they match, also when those are groups. Commanding a group requires `command` on every member (FR-6.6).
 
 ### Global Toggle
 
